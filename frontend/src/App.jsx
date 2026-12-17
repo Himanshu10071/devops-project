@@ -135,13 +135,18 @@ export default function App() {
   if (mode === 'loading') return <main className="main"><p role="status">Loading IronPulse…</p></main>;
   if (mode === 'welcome') {
     return (
-      <main className="main demo-welcome">
-        <section className="panel">
-          <div className="brand"><span className="brand-mark">IP</span><h1>IronPulse</h1></div>
-          <p>Try the gym dashboard using fictional records. Create or edit a member, or record a check-in.</p>
+      <main className="demo-welcome">
+        <section className="panel demo-welcome-card" aria-labelledby="demo-welcome-title">
+          <header className="demo-welcome-header">
+            <span className="brand-mark" aria-hidden="true">IP</span>
+            <h1 id="demo-welcome-title">IronPulse</h1>
+          </header>
+          <p className="demo-welcome-copy">Explore the gym dashboard with fictional records. Add or edit a member, or record a check-in.</p>
           <ErrorBanner message={demoError} />
-          <button className="primary" onClick={startDemo} disabled={busy}>{busy ? 'Starting…' : 'Try Demo'}</button>
-          <button className="ghost" onClick={() => setMode('staff')} disabled={busy}>Staff access</button>
+          <div className="demo-welcome-actions">
+            <button className="primary" onClick={startDemo} disabled={busy}>{busy ? 'Starting…' : 'Try Demo'}</button>
+            <button className="ghost" onClick={() => setMode('staff')} disabled={busy}>Staff access</button>
+          </div>
         </section>
       </main>
     );

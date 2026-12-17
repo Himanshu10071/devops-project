@@ -223,6 +223,17 @@ textarea { min-height: 80px; resize: vertical; }
   .bar-row { grid-template-columns: 90px 1fr 26px; }
 }
 
-.demo-welcome { display: grid; min-height: 100dvh; place-items: center; }
-.demo-welcome .panel { max-width: 32rem; padding: 1.5rem; }
+.demo-welcome {
+  display: grid; place-items: center;
+  min-height: 100vh; min-height: 100dvh; padding: clamp(16px, 4vw, 40px);
+}
+.demo-welcome-card { width: min(100%, 30rem); padding: clamp(20px, 5vw, 36px); }
+.demo-welcome-header { display: flex; align-items: center; gap: 12px; color: var(--text); }
+.demo-welcome-header h1 { margin: 0; }
+.demo-welcome-copy { margin: 16px 0 24px; color: #535a68; line-height: 1.6; }
+.demo-welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.demo-welcome-actions button { min-height: 44px; padding-inline: 16px; font-size: 13px; }
+.demo-welcome-actions button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.demo-welcome-actions .ghost:disabled { opacity: .55; cursor: not-allowed; }
+
 .demo-status { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: .8rem 1rem; margin-bottom: 1rem; }

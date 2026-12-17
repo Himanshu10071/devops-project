@@ -37,6 +37,13 @@ def test_guest_browser_journey_persists_quota_and_disables_controls(base_url):
             requests = []
             page.on("request", lambda request: requests.append(request.url))
             page.goto(base_url)
+            heading = page.get_by_role("heading", name="IronPulse")
+            expect(heading).to_be_visible()
+            expect(heading).to_have_css("color", "rgb(21, 24, 33)")
+            page.set_viewport_size({"width": 375, "height": 667})
+            expect(heading).to_be_visible()
+            expect(page.get_by_role("button", name="Staff access")).to_be_in_viewport()
+            page.set_viewport_size({"width": 1280, "height": 720})
             page.get_by_role("button", name="Try Demo").click()
             expect(page.get_by_text("3 of 3 actions remaining")).to_be_visible()
             cookies = context.cookies()
