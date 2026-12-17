@@ -222,3 +222,7 @@ textarea { min-height: 80px; resize: vertical; }
   .form-row { grid-template-columns: 1fr; }
   .bar-row { grid-template-columns: 90px 1fr 26px; }
 }
+
+.demo-welcome { display: grid; min-height: 100dvh; place-items: center; }
+.demo-welcome .panel { max-width: 32rem; padding: 1.5rem; }
+.demo-status { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: .8rem 1rem; margin-bottom: 1rem; }

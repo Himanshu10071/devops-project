@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { api, formatDate, formatTime, initials } from '../api';
+import { formatDate, formatTime, initials } from '../api';
 import { Avatar, Empty, ErrorBanner, PageHeader, StateBadge } from '../components/ui';
 import { useAsync } from '../useAsync';
 
-export default function Attendance({ notify }) {
+export default function Attendance({ api, mutationDisabled, mutate, notify }) {
   const [query, setQuery] = useState('');
   const { data, error, loading, reload, setError } = useAsync(
     () => Promise.all([api.members.list(query ? { q: query } : undefined), api.checkins.list({ limit: 25 })]),
@@ -13,7 +13,7 @@ export default function Attendance({ notify }) {
 
   const checkIn = async (member) => {
     try {
-      await api.checkins.create(member.id);
+      await mutate(() => api.checkins.create(member.id));
       notify(`${member.full_name} checked in`);
       reload();
     } catch (e) {
@@ -51,7 +51,7 @@ export default function Attendance({ notify }) {
                       <small>{m.plan_name} · {m.membership_state === 'UPCOMING' ? 'Starts ' + formatDate(m.start_date) : m.days_left + ' days left'}</small>
                     </div>
                     <StateBadge state={m.membership_state} />
-                    <button className="primary small" disabled={!allowed} onClick={() => checkIn(m)}>Check in</button>
+                    <button className="primary small" disabled={!allowed || mutationDisabled} onClick={() => checkIn(m)}>Check in</button>
                   </li>
                 );
               })}

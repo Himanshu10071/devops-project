@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { api, initials } from '../api';
+import { initials } from '../api';
 import { Avatar, Empty, ErrorBanner, Modal, PageHeader } from '../components/ui';
 import { useAsync } from '../useAsync';
 
-export default function Trainers({ notify }) {
+export default function Trainers({ api, demo, notify }) {
   const { data: trainers, error, loading, reload, setError } = useAsync(() => api.trainers.list());
   const [editing, setEditing] = useState(null);
 
@@ -24,7 +24,7 @@ export default function Trainers({ notify }) {
         eyebrow="GYM / TRAINERS"
         title="Trainers"
         subtitle="Coaching staff and the members assigned to them."
-        action={<button className="primary" onClick={() => setEditing({})}>＋ New trainer</button>}
+        action={!demo && <button className="primary" onClick={() => setEditing({})}>＋ New trainer</button>}
       />
       <ErrorBanner message={error} />
       {loading ? (
@@ -45,10 +45,10 @@ export default function Trainers({ notify }) {
                 <div><dt>Members</dt><dd>{t.member_count}</dd></div>
               </dl>
               <p className="muted contact">{t.email || 'No email'}{t.phone && ` · ${t.phone}`}</p>
-              <div className="card-actions">
+              {!demo && <div className="card-actions">
                 <button className="ghost" onClick={() => setEditing(t)}>Edit</button>
                 <button className="ghost danger" onClick={() => remove(t)}>Remove</button>
-              </div>
+              </div>}
             </article>
           ))}
           {!trainers?.length && <Empty>No trainers yet.</Empty>}
@@ -58,6 +58,7 @@ export default function Trainers({ notify }) {
       {editing && (
         <Modal title={editing.id ? `Edit ${editing.name}` : 'Add a trainer'} eyebrow="TRAINER" onClose={() => setEditing(null)}>
           <TrainerForm
+            api={api}
             trainer={editing}
             onSaved={(message) => {
               setEditing(null);
@@ -71,7 +72,7 @@ export default function Trainers({ notify }) {
   );
 }
 
-function TrainerForm({ trainer, onSaved }) {
+function TrainerForm({ api, trainer, onSaved }) {
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault();

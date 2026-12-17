@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { api, rupees } from '../api';
+import { rupees } from '../api';
 import { Empty, ErrorBanner, Modal, PageHeader } from '../components/ui';
 import { useAsync } from '../useAsync';
 
-export default function Plans({ notify }) {
+export default function Plans({ api, demo, notify }) {
   const { data: plans, error, loading, reload, setError } = useAsync(() => api.plans.list());
   const [editing, setEditing] = useState(null);
 
@@ -24,7 +24,7 @@ export default function Plans({ notify }) {
         eyebrow="GYM / PLANS"
         title="Membership plans"
         subtitle="Pricing and duration for every membership you sell."
-        action={<button className="primary" onClick={() => setEditing({})}>＋ New plan</button>}
+        action={!demo && <button className="primary" onClick={() => setEditing({})}>＋ New plan</button>}
       />
       <ErrorBanner message={error} />
       {loading ? (
@@ -38,10 +38,10 @@ export default function Plans({ notify }) {
               <p className="price">{rupees(p.price)}</p>
               <p className="muted">{rupees(Math.round(p.price / p.duration_months))} / month</p>
               <p className="description">{p.description || 'No description'}</p>
-              <div className="card-actions">
+              {!demo && <div className="card-actions">
                 <button className="ghost" onClick={() => setEditing(p)}>Edit</button>
                 <button className="ghost danger" onClick={() => remove(p)}>Delete</button>
-              </div>
+              </div>}
             </article>
           ))}
           {!plans?.length && <Empty>No plans yet — create your first one.</Empty>}
@@ -51,6 +51,7 @@ export default function Plans({ notify }) {
       {editing && (
         <Modal title={editing.id ? `Edit ${editing.name}` : 'Create a plan'} eyebrow="MEMBERSHIP PLAN" onClose={() => setEditing(null)}>
           <PlanForm
+            api={api}
             plan={editing}
             onSaved={(message) => {
               setEditing(null);
@@ -64,7 +65,7 @@ export default function Plans({ notify }) {
   );
 }
 
-function PlanForm({ plan, onSaved }) {
+function PlanForm({ api, plan, onSaved }) {
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault();

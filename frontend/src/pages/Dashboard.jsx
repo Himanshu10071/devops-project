@@ -1,8 +1,8 @@
-import { api, formatDate, formatTime, initials, rupees } from '../api';
+import { formatDate, formatTime, initials, rupees } from '../api';
 import { Avatar, Empty, ErrorBanner, PageHeader, StatCard, StateBadge } from '../components/ui';
 import { useAsync } from '../useAsync';
 
-export default function Dashboard({ navigate }) {
+export default function Dashboard({ api, demo, navigate }) {
   const { data, error, loading } = useAsync(() =>
     Promise.all([api.stats(), api.members.list({ state: 'EXPIRING_SOON' }), api.checkins.list({ limit: 6 })])
   );
@@ -16,7 +16,7 @@ export default function Dashboard({ navigate }) {
       <PageHeader
         eyebrow="GYM / OVERVIEW"
         title={`${greeting} 💪`}
-        subtitle="Here’s how IronPulse is doing today — served from AWS EKS (ap-south-1)."
+        subtitle={demo ? 'Explore the dashboard with fictional members and plans.' : 'Here’s how IronPulse is doing today — served from AWS EKS (ap-south-1).'}
         action={<button className="primary" onClick={() => navigate('attendance')}>⚡ Quick check-in</button>}
       />
       <ErrorBanner message={error} />

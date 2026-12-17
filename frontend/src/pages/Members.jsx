@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, formatDate, initials } from '../api';
+import { formatDate, initials } from '../api';
 import { Avatar, Empty, ErrorBanner, Modal, PageHeader, StateBadge } from '../components/ui';
 import { useAsync } from '../useAsync';
 
@@ -12,7 +12,7 @@ const FILTERS = [
   ['FROZEN', 'Frozen'],
 ];
 
-export default function Members({ notify }) {
+export default function Members({ api, demo, mutationDisabled, mutate, notify }) {
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null); // null = closed, {} = new, member = edit
@@ -30,7 +30,7 @@ export default function Members({ notify }) {
 
   const run = async (action, message) => {
     try {
-      await action();
+      await mutate(action);
       notify(message);
       reload();
     } catch (e) {
@@ -44,7 +44,7 @@ export default function Members({ notify }) {
         eyebrow="GYM / MEMBERS"
         title="Members"
         subtitle="Register members, renew plans and manage memberships."
-        action={<button className="primary" onClick={() => setEditing({})}>＋ New member</button>}
+        action={<button className="primary" disabled={mutationDisabled} onClick={() => setEditing({})}>＋ New member</button>}
       />
       <ErrorBanner message={error} />
 
@@ -103,16 +103,16 @@ export default function Members({ notify }) {
                     </td>
                     <td data-label="Status"><StateBadge state={m.membership_state} /></td>
                     <td className="right actions">
-                      <button className="icon-btn" title="Check in" disabled={!['ACTIVE', 'EXPIRING_SOON'].includes(m.membership_state)} onClick={() => run(() => api.checkins.create(m.id), `${m.full_name} checked in`)}>✓</button>
-                      <button className="icon-btn" title="Renew plan" onClick={() => run(() => api.members.renew(m.id), `Membership renewed for ${m.full_name}`)}>↻</button>
-                      <button className="icon-btn" title="Edit" onClick={() => setEditing(m)}>✎</button>
-                      <button
+                      <button className="icon-btn" title="Check in" disabled={mutationDisabled || !['ACTIVE', 'EXPIRING_SOON'].includes(m.membership_state)} onClick={() => run(() => api.checkins.create(m.id), `${m.full_name} checked in`)}>✓</button>
+                      {!demo && <button className="icon-btn" title="Renew plan" onClick={() => run(() => api.members.renew(m.id), `Membership renewed for ${m.full_name}`)}>↻</button>}
+                      <button className="icon-btn" title="Edit" disabled={mutationDisabled} onClick={() => setEditing(m)}>✎</button>
+                      {!demo && <button
                         className="icon-btn danger"
                         title="Delete"
                         onClick={() => window.confirm(`Delete ${m.full_name}?`) && run(() => api.members.remove(m.id), 'Member deleted')}
                       >
                         🗑
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}
@@ -125,6 +125,10 @@ export default function Members({ notify }) {
 
       {editing && (
         <MemberForm
+          api={api}
+          demo={demo}
+          mutationDisabled={mutationDisabled}
+          mutate={mutate}
           member={editing}
           plans={plans}
           trainers={trainers}
@@ -140,17 +144,17 @@ export default function Members({ notify }) {
   );
 }
 
-function MemberForm({ member, plans, trainers, onClose, onSaved }) {
+function MemberForm({ api, demo, mutationDisabled, mutate, member, plans, trainers, onClose, onSaved }) {
   const isNew = !member.id;
   const [error, setError] = useState('');
 
   const submit = async (e) => {
     e.preventDefault();
+    if (mutationDisabled) return;
     const f = new FormData(e.currentTarget);
     const body = {
       full_name: f.get('full_name'),
-      email: f.get('email'),
-      phone: f.get('phone'),
+      ...(!demo && { email: f.get('email'), phone: f.get('phone') }),
       gender: f.get('gender'),
       plan_id: Number(f.get('plan_id')),
       trainer_id: f.get('trainer_id') ? Number(f.get('trainer_id')) : null,
@@ -158,8 +162,7 @@ function MemberForm({ member, plans, trainers, onClose, onSaved }) {
     };
     if (!isNew) body.status = f.get('status');
     try {
-      if (isNew) await api.members.create(body);
-      else await api.members.update(member.id, body);
+      await mutate(() => isNew ? api.members.create(body) : api.members.update(member.id, body));
       onSaved(isNew ? `${body.full_name} joined IronPulse` : 'Member updated');
     } catch (err) {
       setError(err.message);
@@ -170,11 +173,11 @@ function MemberForm({ member, plans, trainers, onClose, onSaved }) {
     <Modal title={isNew ? 'Register a member' : `Edit ${member.full_name}`} eyebrow={isNew ? 'NEW MEMBER' : 'EDIT MEMBER'} onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBanner message={error} />
-        <label>Full name<input name="full_name" required defaultValue={member.full_name} placeholder="e.g. Ananya Gupta" /></label>
-        <div className="form-row">
+        <label>{demo ? "Fictional name" : "Full name"}<input name="full_name" required defaultValue={member.full_name} placeholder="e.g. Ananya Gupta" /></label>
+        {!demo && <div className="form-row">
           <label>Email<input name="email" type="email" required defaultValue={member.email} placeholder="ananya@example.com" /></label>
           <label>Phone<input name="phone" defaultValue={member.phone} placeholder="98765 43210" /></label>
-        </div>
+        </div>}
         <div className="form-row">
           <label>
             Plan
@@ -216,7 +219,7 @@ function MemberForm({ member, plans, trainers, onClose, onSaved }) {
           </label>
         )}
         {!plans.length && <p className="muted">Create a membership plan first.</p>}
-        <button className="primary full" disabled={!plans.length}>{isNew ? 'Register member' : 'Save changes'}</button>
+        <button className="primary full" disabled={!plans.length || mutationDisabled}>{isNew ? 'Register member' : 'Save changes'}</button>
       </form>
     </Modal>
   );

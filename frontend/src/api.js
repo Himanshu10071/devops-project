@@ -15,12 +15,12 @@ async function request(path, { method = 'GET', body } = {}) {
     const message = Array.isArray(detail)
       ? detail.map((d) => `${d.loc?.slice(-1)[0]}: ${d.msg}`).join(', ')
       : detail || `Request failed (${response.status})`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: response.status });
   }
   return data;
 }
 
-const crud = (resource) => ({
+const crud = (request, resource) => ({
   list: (params) => request(`/${resource}${params ? `?${new URLSearchParams(params)}` : ''}`),
   get: (id) => request(`/${resource}/${id}`),
   create: (body) => request(`/${resource}`, { method: 'POST', body }),
@@ -28,15 +28,23 @@ const crud = (resource) => ({
   remove: (id) => request(`/${resource}/${id}`, { method: 'DELETE' }),
 });
 
-export const api = {
-  plans: crud('plans'),
-  trainers: crud('trainers'),
-  members: { ...crud('members'), renew: (id) => request(`/members/${id}/renew`, { method: 'POST' }) },
+const gymApi = (request) => ({
+  plans: crud(request, 'plans'),
+  trainers: crud(request, 'trainers'),
+  members: { ...crud(request, 'members'), renew: (id) => request(`/members/${id}/renew`, { method: 'POST' }) },
   checkins: {
     list: (params) => request(`/checkins?${new URLSearchParams(params || {})}`),
     create: (memberId) => request('/checkins', { method: 'POST', body: { member_id: memberId } }),
   },
   stats: () => request('/dashboard/stats'),
+});
+
+export const api = gymApi(request);
+const demoRequest = (path, options) => request('/demo' + path, options);
+export const demoApi = gymApi(demoRequest);
+export const guestSession = {
+  get: () => demoRequest('/session'),
+  start: () => demoRequest('/session', { method: 'POST' }),
 };
 
 export const rupees = (value) =>
