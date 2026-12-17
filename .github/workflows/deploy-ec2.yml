@@ -1,0 +1,94 @@
+name: Deploy IronPulse to EC2
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ironpulse-ec2-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Authenticate with AWS
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy exact commit via SSM
+        shell: bash
+        env:
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ -n "$INSTANCE_ID" ]]
+          parameters=$(jq -cn --arg command "sudo -u ubuntu -H -- /home/ubuntu/ironpulse-deploy.sh $GITHUB_SHA" \
+            '{commands:[$command],executionTimeout:["1800"]}')
+
+          command_id=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --timeout-seconds 300 \
+            --parameters "$parameters" \
+            --query 'Command.CommandId' --output text)
+
+          echo "SSM command ID: $command_id"
+          deadline=$((SECONDS + 2200))
+          error_file=$(mktemp)
+          trap 'rm -f "$error_file"' EXIT
+
+          while (( SECONDS < deadline )); do
+            if result=$(aws ssm get-command-invocation \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --output json 2>"$error_file"); then
+              status=$(jq -r '.Status' <<< "$result")
+              case "$status" in
+                Success)
+                  echo "Deployment successful: $GITHUB_SHA"
+                  exit 0
+                  ;;
+                Pending|InProgress|Delayed|Cancelling)
+                  echo "SSM status: $status"
+                  ;;
+                *)
+                  echo "Deployment failed: $status" >&2
+                  jq '{Status,StatusDetails,ResponseCode}' <<< "$result"
+                  echo "Inspect this command in AWS Systems Manager Run Command for details."
+                  exit 1
+                  ;;
+              esac
+            elif grep -q 'InvocationDoesNotExist' "$error_file"; then
+              echo "Waiting for command registration..."
+            else
+              cat "$error_file" >&2
+              exit 1
+            fi
+            sleep 10
+          done
+
+          echo "Timed out waiting for SSM command $command_id." >&2
+          echo "Check its status in AWS before attempting another deployment." >&2
+          exit 1
+
+      - name: Verify public website
+        shell: bash
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$DEMO_URL" ]]
+          curl --fail --silent --show-error --max-time 20 "${DEMO_URL%/}/" >/dev/null
+          curl --fail --silent --show-error --max-time 20 "${DEMO_URL%/}/api/demo/session" >/dev/null
+          status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' \
+            "${DEMO_URL%/}/api/members")
+          [[ "$status" == 401 ]]
+          echo "Public demo and protected API checks passed."
