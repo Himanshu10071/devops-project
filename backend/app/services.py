@@ -20,6 +20,8 @@ def membership_state(member: Member, today: date | None = None) -> str:
     today = today or date.today()
     if member.status in ("FROZEN", "CANCELLED"):
         return member.status
+    if member.start_date > today:
+        return "UPCOMING"
     if member.end_date < today:
         return "EXPIRED"
     if (member.end_date - today).days <= settings.expiring_soon_days:

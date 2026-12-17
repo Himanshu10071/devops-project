@@ -37,6 +37,7 @@ export function StatCard({ label, value, hint, icon, tone = 'default' }) {
 }
 
 const STATE_LABELS = {
+  UPCOMING: 'Upcoming',
   ACTIVE: 'Active',
   EXPIRING_SOON: 'Expiring soon',
   EXPIRED: 'Expired',

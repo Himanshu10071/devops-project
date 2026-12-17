@@ -133,7 +133,7 @@ h2 { font-size: 16px; margin: 0; }
 .state-active { background: var(--green-soft); color: var(--green); }
 .state-expiring_soon { background: var(--amber-soft); color: var(--amber); }
 .state-expired { background: var(--red-soft); color: var(--red); }
-.state-frozen { background: var(--blue-soft); color: var(--blue); }
+.state-upcoming, .state-frozen { background: var(--blue-soft); color: var(--blue); }
 .state-cancelled { background: #eef0f3; color: #6b7280; }
 
 /* ---------- Table ---------- */

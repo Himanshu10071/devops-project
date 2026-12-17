@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, formatTime, initials } from '../api';
+import { api, formatDate, formatTime, initials } from '../api';
 import { Avatar, Empty, ErrorBanner, PageHeader, StateBadge } from '../components/ui';
 import { useAsync } from '../useAsync';
 
@@ -48,7 +48,7 @@ export default function Attendance({ notify }) {
                     <Avatar text={initials(m.full_name)} />
                     <div className="grow">
                       <b>{m.full_name}</b>
-                      <small>{m.plan_name} · {m.days_left} days left</small>
+                      <small>{m.plan_name} · {m.membership_state === 'UPCOMING' ? 'Starts ' + formatDate(m.start_date) : m.days_left + ' days left'}</small>
                     </div>
                     <StateBadge state={m.membership_state} />
                     <button className="primary small" disabled={!allowed} onClick={() => checkIn(m)}>Check in</button>

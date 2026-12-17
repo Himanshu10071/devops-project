@@ -1,12 +1,12 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 Gender = Literal["MALE", "FEMALE", "OTHER"]
 MemberStatus = Literal["ACTIVE", "FROZEN", "CANCELLED"]
 # What the UI shows: stored status combined with the expiry date.
-MembershipState = Literal["ACTIVE", "EXPIRING_SOON", "EXPIRED", "FROZEN", "CANCELLED"]
+MembershipState = Literal["UPCOMING", "ACTIVE", "EXPIRING_SOON", "EXPIRED", "FROZEN", "CANCELLED"]
 
 
 # ---------- Plans ----------
@@ -17,7 +17,16 @@ class PlanCreate(BaseModel):
     description: str = ""
 
 
-class PlanUpdate(BaseModel):
+class PartialUpdate(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_null_required_fields(cls, value, info):
+        if value is None and info.field_name != "trainer_id":
+            raise ValueError("This field cannot be null")
+        return value
+
+
+class PlanUpdate(PartialUpdate):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     duration_months: int | None = Field(default=None, ge=1, le=36)
     price: int | None = Field(default=None, ge=0)
@@ -39,7 +48,7 @@ class TrainerCreate(BaseModel):
     experience_years: int = Field(default=0, ge=0, le=60)
 
 
-class TrainerUpdate(BaseModel):
+class TrainerUpdate(PartialUpdate):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     specialization: str | None = None
     phone: str | None = Field(default=None, max_length=20)
@@ -65,7 +74,7 @@ class MemberCreate(BaseModel):
     start_date: date | None = None  # defaults to today
 
 
-class MemberUpdate(BaseModel):
+class MemberUpdate(PartialUpdate):
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
     email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=20)

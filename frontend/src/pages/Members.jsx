@@ -6,6 +6,7 @@ import { useAsync } from '../useAsync';
 const FILTERS = [
   ['ALL', 'All'],
   ['ACTIVE', 'Active'],
+  ['UPCOMING', 'Upcoming'],
   ['EXPIRING_SOON', 'Expiring'],
   ['EXPIRED', 'Expired'],
   ['FROZEN', 'Frozen'],
@@ -97,12 +98,12 @@ export default function Members({ notify }) {
                     <td data-label="Valid till">
                       <div>
                         {formatDate(m.end_date)}
-                        <small className="block muted">{m.days_left} days left</small>
+                        <small className="block muted">{m.membership_state === 'UPCOMING' ? 'Starts ' + formatDate(m.start_date) : m.days_left + ' days left'}</small>
                       </div>
                     </td>
                     <td data-label="Status"><StateBadge state={m.membership_state} /></td>
                     <td className="right actions">
-                      <button className="icon-btn" title="Check in" onClick={() => run(() => api.checkins.create(m.id), `${m.full_name} checked in`)}>✓</button>
+                      <button className="icon-btn" title="Check in" disabled={!['ACTIVE', 'EXPIRING_SOON'].includes(m.membership_state)} onClick={() => run(() => api.checkins.create(m.id), `${m.full_name} checked in`)}>✓</button>
                       <button className="icon-btn" title="Renew plan" onClick={() => run(() => api.members.renew(m.id), `Membership renewed for ${m.full_name}`)}>↻</button>
                       <button className="icon-btn" title="Edit" onClick={() => setEditing(m)}>✎</button>
                       <button
@@ -202,7 +203,7 @@ function MemberForm({ member, plans, trainers, onClose, onSaved }) {
               <option value="OTHER">Other</option>
             </select>
           </label>
-          <label>Start date<input name="start_date" type="date" defaultValue={member.start_date} /></label>
+          <label>Start date<input name="start_date" type="date" required={!isNew} defaultValue={member.start_date} /></label>
         </div>
         {!isNew && (
           <label>

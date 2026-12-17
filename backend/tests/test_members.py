@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 
+import pytest
+
 from app.services import add_months
 
 
@@ -71,3 +73,34 @@ def test_delete_member(client, member):
 def test_add_months_clamps_month_end():
     assert add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)
     assert add_months(date(2026, 11, 15), 3) == date(2027, 2, 15)
+
+
+def test_future_membership_starts_on_its_start_date(client, member):
+    path = f"/api/members/{member['id']}"
+    tomorrow = date.today() + timedelta(days=1)
+    upcoming = client.put(path, json={"start_date": tomorrow.isoformat()}).json()
+    assert upcoming["membership_state"] == "UPCOMING"
+    assert client.get("/api/members?state=UPCOMING").json() == [upcoming]
+    assert client.post("/api/checkins", json={"member_id": member["id"]}).status_code == 400
+    stats = client.get("/api/dashboard/stats").json()
+    assert stats["active_members"] == stats["monthly_revenue"] == 0
+    active = client.put(path, json={"start_date": date.today().isoformat()}).json()
+    assert active["membership_state"] == "ACTIVE"
+
+
+@pytest.mark.parametrize("resource,field", [
+    ("members", "email"), ("members", "plan_id"), ("members", "start_date"),
+    ("plans", "name"), ("trainers", "experience_years"),
+])
+def test_null_update_rejected(client, member, resource, field):
+    assert client.put(f"/api/{resource}/1", json={field: None}).status_code == 422
+
+
+def test_edit_preserves_renewal_and_can_clear_trainer(client, member):
+    path = f"/api/members/{member['id']}"
+    renewed = client.post(f"{path}/renew").json()
+    edited = client.put(path, json={
+        "plan_id": member["plan_id"], "start_date": member["start_date"], "trainer_id": None,
+    }).json()
+    assert edited["end_date"] == renewed["end_date"]
+    assert edited["trainer_id"] is None

@@ -89,16 +89,17 @@ def update_member(member_id: int, payload: MemberUpdate, db: Session = Depends(g
         _ensure_unique_email(db, changes["email"], exclude_id=member_id)
     if "trainer_id" in changes:
         _require_trainer(db, changes["trainer_id"])
-    if changes.get("plan_id") is not None:
+    if "plan_id" in changes:
         _require_plan(db, changes["plan_id"])
-    elif "plan_id" in changes:
-        changes.pop("plan_id")  # a member always needs a plan
+    dates_changed = any(
+        key in changes and changes[key] != getattr(member, key) for key in ("plan_id", "start_date")
+    )
 
     for key, value in changes.items():
         setattr(member, key, value)
 
     # Changing the plan or start date re-computes when the membership ends.
-    if "plan_id" in changes or "start_date" in changes:
+    if dates_changed:
         plan = db.get(Plan, member.plan_id)
         if plan:
             member.end_date = add_months(member.start_date, plan.duration_months)
