@@ -164,3 +164,12 @@ jobs:
         run: |
           kubectl get pods,svc,ingress,hpa -n ironpulse
           helm history ironpulse -n ironpulse --max 5
+
+  deploy-ec2:
+    name: Deploy to EC2
+    needs: build-scan-push
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-ec2.yml
