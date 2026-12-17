@@ -1,3 +1,6 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 from secrets import compare_digest
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -8,10 +11,40 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .db import get_db
-from .routers import checkins, dashboard, members, plans, trainers
+from .db import SessionLocal, get_db
+from .demo_sessions import cleanup_expired
+from .routers import checkins, dashboard, demo, members, plans, trainers
+
+def prune_demo_records():
+    with SessionLocal() as db:
+        cleanup_expired(db)
+
+
+async def demo_cleanup_loop():
+    while True:
+        try:
+            await asyncio.to_thread(prune_demo_records)
+        except Exception:
+            logging.getLogger(__name__).exception("Guest demo cleanup failed")
+        await asyncio.sleep(60)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if not settings.demo_enabled and settings.demo_ip_secret is None:
+        yield
+        return
+    task = asyncio.create_task(demo_cleanup_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.app_name,
     version=settings.app_version,
     description="Gym management API: members, membership plans, trainers and attendance.",
@@ -24,15 +57,26 @@ Instrumentator(excluded_handlers=["/metrics", "/health", "/ready"]).instrument(a
 )
 
 
+app.include_router(demo.router)
+
+
+@app.middleware("http")
+async def prevent_demo_caching(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/demo/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 staff_login = HTTPBasic(auto_error=False, realm="IronPulse")
 
 
 def require_staff(request: Request, credentials: HTTPBasicCredentials | None = Depends(staff_login)):
-    if settings.staff_password is None:  # Local demo mode
+    if settings.staff_password is None and not settings.demo_enabled:  # Local staff experience
         return
     if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         raise HTTPException(status_code=403, detail="Use the IronPulse site")
-    password = settings.staff_password.get_secret_value()
+    password = settings.staff_password.get_secret_value() if settings.staff_password else ""
     if not (
         password and credentials and credentials.username == "staff"
         and compare_digest(credentials.password.encode(), password.encode())
