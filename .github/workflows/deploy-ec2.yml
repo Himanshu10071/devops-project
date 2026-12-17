@@ -1,7 +1,7 @@
 name: Deploy IronPulse to EC2
 
 on:
-  workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: ironpulse-ec2-production
@@ -92,3 +92,12 @@ jobs:
             "${DEMO_URL%/}/api/members")
           [[ "$status" == 401 ]]
           echo "Public demo and protected API checks passed."
+          
+  deploy-ec2:
+    name: Deploy to EC2
+    needs: build-scan-push
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-ec2.yml  
