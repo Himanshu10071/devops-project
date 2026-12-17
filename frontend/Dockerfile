@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # ---------- runtime stage: unprivileged Nginx serves dist/ (no Node in the final image) ----------
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine
 
 # Where Nginx proxies /api. Docker Compose uses the "backend" service name;
 # the Helm chart overrides it with the in-cluster backend Service.

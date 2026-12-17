@@ -6,9 +6,9 @@ IronPulse is a gym management web app: front-desk staff register **members**, se
 
 The application is the vehicle; the capstone is the delivery pipeline around it. Every push to `main` is tested, built into containers, scanned for vulnerabilities, published to GitHub Container Registry and deployed with Helm to an **AWS EKS** cluster provisioned by **Terraform**. There, Traefik routes traffic, the HPA scales the backend and Prometheus + Grafana monitor it.
 
-![IronPulse served from AWS EKS through the load balancer](demo\screenshots\m8-browser-ingress-elb.png)
+![IronPulse served from AWS EKS through the load balancer](demo/screenshots/m8-browser-ingress-elb.png)
 
-**📊 Presentation:** the project slides are in [`docs/presentation/`](docs/presentation/). Open [IronPulse-Capstone.pdf](docs/presentation/IronPulse-Capstone.pdf) to view them in the browser, or download the [editable PowerPoint](docs/presentation/IronPulse-Capstone.pptx).
+**📊 Presentation:** the project slides are in [`demo/presentation/`](demo/presentation/). Open [IronPulse-Capstone.pdf](demo/presentation/IronPulse-Capstone.pdf) to view them in the browser, or download the [editable PowerPoint](demo/presentation/IronPulse-Capstone.pptx).
 
 **🎬 Video walkthrough (≈3 min):** [watch on Google Drive](https://drive.google.com/file/d/10Hz3WGL_ThMl4qU7htD16tgQWGZg98OK/view?usp=sharing)
 
@@ -16,12 +16,12 @@ The application is the vehicle; the capstone is the delivery pipeline around it.
 
 ## Project status
 
-The whole pipeline was run end-to-end on AWS (`ap-south-1`, Mumbai) on **16 Oct 2026** and then torn down with `terraform destroy`. Every claim below has a screenshot in [`demo\screenshots`](demo\screenshots); see the [Evidence](#evidence) section.
+The whole pipeline was run end-to-end on AWS (`ap-south-1`, Mumbai) on **16 Oct 2026** and then torn down with `terraform destroy`. Every claim below has a screenshot in [`demo/screenshots`](demo/screenshots); see the [Evidence](#evidence) section.
 
 | Layer | Result |
 |-------|--------|
 | Application | ✅ React + FastAPI + PostgreSQL, 20+ REST endpoints, Alembic migrations |
-| Tests | ✅ 27 pytest tests passing, isolated in-memory SQLite DB |
+| Tests | ✅ pytest suite, isolated in-memory SQLite DB |
 | Docker | ✅ Multi-stage, non-root images; `docker compose up --build` starts all 3 services |
 | CI/CD | ✅ Green on `main`: test → build → Trivy → GHCR → **Helm deploy to EKS** |
 | Security | ✅ Trivy: 0 fixable HIGH/CRITICAL in both images (after fixing 4 HIGH findings) |
@@ -40,7 +40,7 @@ The cluster no longer exists, so the CI deploy job is switched off again (reposi
 
 ```text
 Developer ──► GitHub ──► GitHub Actions
-                           ├─ pytest (27 tests, isolated SQLite DB)
+                           ├─ pytest (isolated SQLite DB)
                            ├─ React production build
                            ├─ docker build (backend + frontend, tag = commit SHA)
                            ├─ Trivy scan (fail on fixable HIGH/CRITICAL)
@@ -76,7 +76,7 @@ Membership end dates are computed from the plan duration (Jan 31 + 1 month = Feb
 
 | Membership plans | Members on mobile |
 |---|---|
-| ![Plans page](demo\screenshots\app-plans.png) | ![Members page on a narrow screen](demo\screenshots\app-members-mobile.png) |
+| ![Plans page](demo/screenshots/app-plans.png) | ![Members page on a narrow screen](demo/screenshots/app-members-mobile.png) |
 
 
 ## Tech stack
@@ -122,7 +122,7 @@ Membership end dates are computed from the plan duration (Jan 31 + 1 month = Feb
 
 ## API
 
-Interactive docs: `http://localhost:8000/docs` with Docker Compose, `http://<ingress>/docs` on Kubernetes.
+Interactive docs: `http://localhost:8000/docs` with Docker Compose, `https://<ingress>/docs` on Kubernetes.
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -193,7 +193,7 @@ cd backend
 pytest -v
 ```
 
-27 tests cover health, readiness and metrics; CRUD for plans, trainers and members; validation errors and duplicate detection; membership expiry, freezing and renewal; check-in rules; and dashboard statistics.
+Tests cover health, readiness and metrics; CRUD for plans, trainers and members; validation errors and duplicate detection; membership expiry, freezing and renewal; check-in rules; and dashboard statistics.
 
 `tests/conftest.py` overrides FastAPI's `get_db` dependency with a fresh in-memory SQLite database for every test (foreign keys enabled), so tests never touch PostgreSQL. CI runs them before any image is built: if a test fails, nothing is pushed.
 
@@ -218,7 +218,8 @@ On EKS, run [#4](https://github.com/Himanshu10071/devops-project/actions/runs/38
 | `DEPLOY_ENABLED` | Repository variable | `true` while a cluster exists (now `false`) |
 | `AWS_REGION`, `EKS_CLUSTER_NAME` | Variables (optional) | default `ap-south-1`, `ironpulse-eks` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Secrets | keys of the Terraform-created `ironpulse-eks-ci-deployer` user |
-| `POSTGRES_PASSWORD` | Secret (optional) | DB password; if unset, the chart keeps the password already in the cluster |
+| `INGRESS_HOST` | Variable | DNS name on the production TLS certificate |
+| `POSTGRES_PASSWORD` | Secret | Required on first install. Omit on upgrade to reuse the database Secret. |
 
 ## Published images
 
@@ -285,12 +286,24 @@ cd terraform && terraform destroy
 
 ## Kubernetes + Helm
 
+For production, point `INGRESS_HOST` at Traefik and create two Secrets in the `ironpulse` namespace before enabling deployment. Use a certificate for that hostname and a strong ASCII staff password. Keep credential files outside the repository and omit trailing newlines from password files.
+
+```bash
+kubectl create secret tls ironpulse-tls -n ironpulse --cert="$CERT_FILE" --key="$KEY_FILE"
+kubectl create secret generic ironpulse-staff -n ironpulse --from-file=STAFF_PASSWORD="$STAFF_PASSWORD_FILE"
+```
+
+Open `https://$INGRESS_HOST` and sign in as `staff` when prompted. This shared account has full gym management access. Health probes and internal metrics remain accessible. Restart the backend deployment after changing the staff Secret. Keep the local demo on a trusted machine.
+
+On first install supply the database password file below. For upgrades omit the `--set-file` argument to reuse the existing password. For an existing database, coordinate any rotation with a PostgreSQL role password change.
+
 ```bash
 helm upgrade --install ironpulse ./helm/ironpulse -n ironpulse -f helm/ironpulse/values-prod.yaml \
-  --set backend.image.tag=<sha> --set frontend.image.tag=<sha>
+  --set-string ingress.host="$INGRESS_HOST" --set-file postgres.password="$PG_PASSWORD_FILE" \
+  --set backend.image.tag="$SHA" --set frontend.image.tag="$SHA" --wait
 kubectl get pods,svc,ingress,hpa -n ironpulse
 helm list -n ironpulse
-kubectl get svc -n traefik traefik     # load balancer hostname → open it in a browser
+kubectl get svc -n traefik traefik     # load balancer hostname for DNS
 ```
 
 | Resource | Details |
@@ -318,10 +331,11 @@ helm upgrade --install ironpulse ./helm/ironpulse -n ironpulse -f helm/ironpulse
 
 ```bash
 kubectl get hpa -n ironpulse -w                                  # terminal 1
-URL=http://<load-balancer-host> ./scripts/load-test.sh 240 40    # terminal 2
+# Configure the staff login for this host in ~/.netrc (mode 600).
+URL="https://$INGRESS_HOST" ./scripts/load-test.sh 240 40    # terminal 2
 ```
 
-On EKS, backend CPU climbed to 99% of the 60% target and the HPA scaled from **2 to 4** replicas. When the load stopped it stepped down to 3 after the 2-minute stabilization window ([screenshot](demo\screenshots\m8-hpa-scaling.png)).
+On EKS, backend CPU climbed to 99% of the 60% target and the HPA scaled from **2 to 4** replicas. When the load stopped it stepped down to 3 after the 2-minute stabilization window ([screenshot](demo/screenshots/m8-hpa-scaling.png)).
 
 ## Observability
 
@@ -335,11 +349,11 @@ kubectl port-forward -n monitoring svc/kube-prometheus-stack-prometheus 9090:909
 kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3001:80        # http://localhost:3001  (admin / ironpulse-admin)
 ```
 
-![Grafana dashboard during the load test on EKS](demo\screenshots\m9-grafana-dashboard.png)
+![Grafana dashboard during the load test on EKS](demo/screenshots/m9-grafana-dashboard.png)
 
 ## Troubleshooting lab
 
-[`troubleshooting/`](troubleshooting/README.md) contains three broken manifests. All three were reproduced and fixed on EKS ([screenshot](demo\screenshots\m8-troubleshooting.png)):
+[`troubleshooting/`](troubleshooting/README.md) contains three broken manifests. All three were reproduced and fixed on EKS ([screenshot](demo/screenshots/m8-troubleshooting.png)):
 
 | Lab | Symptom | Root cause |
 |-----|---------|------------|
@@ -357,7 +371,7 @@ Real incidents from the AWS run, each fixed in the code:
 |----------|-----------|-----|
 | No worker nodes after 13 min | Auto Scaling activity: *"instance type is not eligible for Free Tier"*. The AWS account is on the Free plan. | Node type changed from t3.medium to **m7i-flex.large** (Free Tier eligible) |
 | `kubectl` would be locked out | EKS doesn't accept the AWS root user as an access-entry principal | Terraform creates a dedicated **deployer IAM user** with a cluster-admin access entry |
-| First CI deploy: new backend pods crash-looped (`fe_sendauth: no password supplied`) | The deploy step passed an empty `POSTGRES_PASSWORD` secret to Helm | **`helm rollback`** to the last good revision (no downtime: old pods kept serving). Then the workflow only passes the password if set, and the chart reuses the in-cluster password ([screenshot](demo\screenshots\m8-helm-rollback.png)) |
+| First CI deploy: new backend pods crash-looped (`fe_sendauth: no password supplied`) | The deploy step passed an empty `POSTGRES_PASSWORD` secret to Helm | **`helm rollback`** to the last good revision (no downtime: old pods kept serving). Then the workflow only passes the password if set, and the chart reuses the in-cluster password ([screenshot](demo/screenshots/m8-helm-rollback.png)) |
 | Lab pod never appeared | The namespace's *restricted* Pod Security level rejected the lab pod at admission | Lab manifests now carry a compliant securityContext |
 | Service "fix" still had no endpoints | A merge patch *adds* selector keys, so the wrong `app` key stayed | Patch with `"app": null` (documented in the lab guide) |
 | Intermittent `no such host` from Terraform | Flaky local DNS, not AWS | Re-ran `apply`/`destroy` (idempotent); requests never reached AWS |
@@ -366,7 +380,7 @@ Real incidents from the AWS run, each fixed in the code:
 
 ## Evidence
 
-All screenshots are in [`demo\screenshots`](demo\screenshots). Terminal captures are rendered from the real command output.
+All screenshots are in [`demo/screenshots`](demo/screenshots). Terminal captures are rendered from the real command output.
 
 | Module | Screenshots |
 |--------|-------------|
@@ -380,6 +394,6 @@ All screenshots are in [`demo\screenshots`](demo\screenshots). Terminal captures
 | M8 K8s + Helm | `m8-kubectl-pods.png`, `m8-kubectl-svc-ingress-hpa.png`, `m8-helm-list-history.png`, `m8-helm-rollback.png`, `m8-hpa-scaling.png`, `m8-troubleshooting.png` |
 | M9 Monitoring | `m9-metrics.png`, `m9-prometheus-targets.png`, `m9-grafana-dashboard.png` |
 
-[`docs/SUBMISSION.md`](docs/SUBMISSION.md) maps each rubric criterion to its files, commands and screenshots. [`docs/DEMO.md`](docs/DEMO.md) is the presentation script.
+[`demo/SUBMISSION.md`](demo/SUBMISSION.md) maps each rubric criterion to its files, commands and screenshots. [`demo/DEMO.md`](demo/DEMO.md) is the presentation script.
 
 **Author:** Himanshu Chauhan · [github.com/Himanshu10071](https://github.com/Himanshu10071)

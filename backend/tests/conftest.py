@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.db import Base, get_db
 from app.main import app
 
@@ -36,7 +37,8 @@ def _override_get_db():
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(settings, "staff_password", None)
     Base.metadata.create_all(bind=engine)
     app.dependency_overrides[get_db] = _override_get_db
     with TestClient(app) as test_client:

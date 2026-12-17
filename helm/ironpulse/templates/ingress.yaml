@@ -12,6 +12,12 @@ metadata:
   {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tlsSecret }}
+  tls:
+    - hosts:
+        - {{ required "Set ingress.host to the certificate DNS name" .Values.ingress.host | quote }}
+      secretName: {{ .Values.ingress.tlsSecret }}
+  {{- end }}
   rules:
     - {{- with .Values.ingress.host }}
       host: {{ . }}

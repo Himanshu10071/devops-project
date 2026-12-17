@@ -11,7 +11,10 @@ frontend:
     repository: ironpulse-frontend
     tag: local
     pullPolicy: Never
+staffSecret: ""
 ingress:
+  tlsSecret: ""
   host: ironpulse.local   # add "127.0.0.1 ironpulse.local" to your hosts file
 postgres:
+  password: ironpulse
   storage: 1Gi

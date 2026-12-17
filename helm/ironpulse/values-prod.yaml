@@ -7,7 +7,9 @@ postgres:
   storageClass: gp3        # created by k8s/storageclass-gp3.yaml, backed by the EBS CSI driver
   storage: 10Gi
 ingress:
-  host: ""                 # serve on the ingress-nginx load balancer hostname
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
 hpa:
   backend:
     minReplicas: 2

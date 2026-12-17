@@ -6,8 +6,8 @@ Check the rollout:
 {{- if .Values.ingress.enabled }}
 Open the app through the Ingress:
 {{- if .Values.ingress.host }}
-  http://{{ .Values.ingress.host }}/          (frontend)
-  http://{{ .Values.ingress.host }}/docs      (FastAPI Swagger)
+  {{ ternary "https" "http" (ne .Values.ingress.tlsSecret "") }}://{{ .Values.ingress.host }}/          (frontend)
+  {{ ternary "https" "http" (ne .Values.ingress.tlsSecret "") }}://{{ .Values.ingress.host }}/docs      (FastAPI Swagger)
 {{- else }}
   kubectl get svc -n traefik traefik   # EXTERNAL-IP / load balancer hostname
 {{- end }}

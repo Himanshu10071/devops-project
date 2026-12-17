@@ -33,14 +33,17 @@ postgres:
   image: postgres:16-alpine
   database: ironpulse
   username: ironpulse
-  password: ironpulse      # override in CI with a GitHub secret; never commit real passwords
+  password: ""             # existing releases reuse the database Secret
   storage: 5Gi
   storageClass: ""         # "" = cluster default StorageClass
+
+staffSecret: ironpulse-staff
 
 ingress:
   enabled: true
   className: traefik      # Traefik ingress controller (ingress-nginx was retired in 2026)
-  host: ""                 # "" = match any host (e.g. the AWS load balancer DNS name)
+  host: ""
+  tlsSecret: ironpulse-tls
   annotations: {}
 
 hpa:

@@ -52,6 +52,13 @@ spec:
                 secretKeyRef:
                   name: {{ include "ironpulse.fullname" . }}-db
                   key: DATABASE_URL
+            {{- if .Values.staffSecret }}
+            - name: STAFF_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.staffSecret }}
+                  key: STAFF_PASSWORD
+            {{- end }}
             - name: EXPIRING_SOON_DAYS
               value: {{ .Values.backend.expiringSoonDays | quote }}
           # Liveness = process alive; readiness = DB reachable. Separate on purpose.

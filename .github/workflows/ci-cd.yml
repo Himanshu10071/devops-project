@@ -135,9 +135,20 @@ jobs:
 
       - name: Deploy with Helm
         env:
+          INGRESS_HOST: ${{ vars.INGRESS_HOST }}
           PG_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
         run: |
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          : "${INGRESS_HOST:?Set INGRESS_HOST to the TLS certificate hostname}"
+          kubectl get secret ironpulse-tls ironpulse-staff -n ironpulse -o name
+          password_args=()
+          if [[ -n "$PG_PASSWORD" ]]; then
+            umask 077
+            password_file=$(mktemp)
+            trap 'rm -f "$password_file"' EXIT
+            printf '%s' "$PG_PASSWORD" > "$password_file"
+            password_args=(--set-file postgres.password="$password_file")
+          fi
           helm upgrade --install ironpulse ./helm/ironpulse \
             --namespace ironpulse --create-namespace \
             -f helm/ironpulse/values-prod.yaml \
@@ -145,7 +156,8 @@ jobs:
             --set backend.image.tag=${{ github.sha }} \
             --set frontend.image.repository=ghcr.io/${OWNER}/ironpulse-frontend \
             --set frontend.image.tag=${{ github.sha }} \
-            ${PG_PASSWORD:+--set postgres.password="$PG_PASSWORD"} \
+            --set-string ingress.host="$INGRESS_HOST" \
+            "${password_args[@]}" \
             --wait --timeout 10m
 
       - name: Show rollout
