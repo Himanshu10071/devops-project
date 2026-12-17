@@ -6,7 +6,7 @@ IronPulse is a gym management web app: front-desk staff register **members**, se
 
 The application is the vehicle; the capstone is the delivery pipeline around it. Every push to `main` is tested, built into containers, scanned for vulnerabilities, published to GitHub Container Registry and deployed with Helm to an **AWS EKS** cluster provisioned by **Terraform**. There, Traefik routes traffic, the HPA scales the backend and Prometheus + Grafana monitor it.
 
-![IronPulse served from AWS EKS through the load balancer](docs/screenshots/m8-browser-ingress-elb.png)
+![IronPulse served from AWS EKS through the load balancer](demo\screenshots\m8-browser-ingress-elb.png)
 
 **📊 Presentation:** the project slides are in [`docs/presentation/`](docs/presentation/). Open [IronPulse-Capstone.pdf](docs/presentation/IronPulse-Capstone.pdf) to view them in the browser, or download the [editable PowerPoint](docs/presentation/IronPulse-Capstone.pptx).
 
@@ -16,7 +16,7 @@ The application is the vehicle; the capstone is the delivery pipeline around it.
 
 ## Project status
 
-The whole pipeline was run end-to-end on AWS (`ap-south-1`, Mumbai) on **16 Oct 2026** and then torn down with `terraform destroy`. Every claim below has a screenshot in [`docs/screenshots/`](docs/screenshots/); see the [Evidence](#evidence) section.
+The whole pipeline was run end-to-end on AWS (`ap-south-1`, Mumbai) on **16 Oct 2026** and then torn down with `terraform destroy`. Every claim below has a screenshot in [`demo\screenshots`](demo\screenshots); see the [Evidence](#evidence) section.
 
 | Layer | Result |
 |-------|--------|
@@ -76,7 +76,8 @@ Membership end dates are computed from the plan duration (Jan 31 + 1 month = Feb
 
 | Membership plans | Members on mobile |
 |---|---|
-| ![Plans page](docs/screenshots/app-plans.png) | ![Members page on a narrow screen](docs/screenshots/app-members-mobile.png) |
+| ![Plans page](demo\screenshots\app-plans.png) | ![Members page on a narrow screen](demo\screenshots\app-members-mobile.png) |
+
 
 ## Tech stack
 
@@ -114,7 +115,7 @@ Membership end dates are computed from the plan duration (Jan 31 + 1 month = Feb
 ├── monitoring/              kube-prometheus-stack values, PrometheusRule alerts
 ├── scripts/                 bootstrap-cluster.sh, load-test.sh, seed-demo-data.sh
 ├── troubleshooting/         three deliberately broken manifests + lab guide
-└── docs/                    presentation/ (slides), rubric evidence map, demo script, screenshots/
+└── demo/                    walkthroughs, presentation/ (slides), screenshots/
 ```
 
 ---
@@ -320,7 +321,7 @@ kubectl get hpa -n ironpulse -w                                  # terminal 1
 URL=http://<load-balancer-host> ./scripts/load-test.sh 240 40    # terminal 2
 ```
 
-On EKS, backend CPU climbed to 99% of the 60% target and the HPA scaled from **2 to 4** replicas. When the load stopped it stepped down to 3 after the 2-minute stabilization window ([screenshot](docs/screenshots/m8-hpa-scaling.png)).
+On EKS, backend CPU climbed to 99% of the 60% target and the HPA scaled from **2 to 4** replicas. When the load stopped it stepped down to 3 after the 2-minute stabilization window ([screenshot](demo\screenshots\m8-hpa-scaling.png)).
 
 ## Observability
 
@@ -334,11 +335,11 @@ kubectl port-forward -n monitoring svc/kube-prometheus-stack-prometheus 9090:909
 kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3001:80        # http://localhost:3001  (admin / ironpulse-admin)
 ```
 
-![Grafana dashboard during the load test on EKS](docs/screenshots/m9-grafana-dashboard.png)
+![Grafana dashboard during the load test on EKS](demo\screenshots\m9-grafana-dashboard.png)
 
 ## Troubleshooting lab
 
-[`troubleshooting/`](troubleshooting/README.md) contains three broken manifests. All three were reproduced and fixed on EKS ([screenshot](docs/screenshots/m8-troubleshooting.png)):
+[`troubleshooting/`](troubleshooting/README.md) contains three broken manifests. All three were reproduced and fixed on EKS ([screenshot](demo\screenshots\m8-troubleshooting.png)):
 
 | Lab | Symptom | Root cause |
 |-----|---------|------------|
@@ -356,7 +357,7 @@ Real incidents from the AWS run, each fixed in the code:
 |----------|-----------|-----|
 | No worker nodes after 13 min | Auto Scaling activity: *"instance type is not eligible for Free Tier"*. The AWS account is on the Free plan. | Node type changed from t3.medium to **m7i-flex.large** (Free Tier eligible) |
 | `kubectl` would be locked out | EKS doesn't accept the AWS root user as an access-entry principal | Terraform creates a dedicated **deployer IAM user** with a cluster-admin access entry |
-| First CI deploy: new backend pods crash-looped (`fe_sendauth: no password supplied`) | The deploy step passed an empty `POSTGRES_PASSWORD` secret to Helm | **`helm rollback`** to the last good revision (no downtime: old pods kept serving). Then the workflow only passes the password if set, and the chart reuses the in-cluster password ([screenshot](docs/screenshots/m8-helm-rollback.png)) |
+| First CI deploy: new backend pods crash-looped (`fe_sendauth: no password supplied`) | The deploy step passed an empty `POSTGRES_PASSWORD` secret to Helm | **`helm rollback`** to the last good revision (no downtime: old pods kept serving). Then the workflow only passes the password if set, and the chart reuses the in-cluster password ([screenshot](demo\screenshots\m8-helm-rollback.png)) |
 | Lab pod never appeared | The namespace's *restricted* Pod Security level rejected the lab pod at admission | Lab manifests now carry a compliant securityContext |
 | Service "fix" still had no endpoints | A merge patch *adds* selector keys, so the wrong `app` key stayed | Patch with `"app": null` (documented in the lab guide) |
 | Intermittent `no such host` from Terraform | Flaky local DNS, not AWS | Re-ran `apply`/`destroy` (idempotent); requests never reached AWS |
@@ -365,7 +366,7 @@ Real incidents from the AWS run, each fixed in the code:
 
 ## Evidence
 
-All screenshots are in [`docs/screenshots/`](docs/screenshots/). Terminal captures are rendered from the real command output.
+All screenshots are in [`demo\screenshots`](demo\screenshots). Terminal captures are rendered from the real command output.
 
 | Module | Screenshots |
 |--------|-------------|
