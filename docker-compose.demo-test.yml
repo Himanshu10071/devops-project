@@ -1,0 +1,24 @@
+# Local-only test fixture. Combine with docker-compose.yml under a unique project name.
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1::5432"
+  backend:
+    environment:
+      DEMO_ENABLED: "true"
+      DEMO_ORIGIN: "http://localhost:3000"
+      DEMO_IP_SECRET: "local-testing-only-not-for-any-deployment"
+      DEMO_TRUSTED_PROXIES: '["172.29.249.10/32"]'
+      STAFF_PASSWORD: "demo-integration-test-only"
+    ports: !reset []
+  frontend:
+    ports: !override
+      - "127.0.0.1:3000:8080"
+    networks:
+      default:
+        ipv4_address: 172.29.249.10
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.249.0/24

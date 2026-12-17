@@ -284,6 +284,10 @@ cd terraform && terraform destroy
 
 > **Cost:** while it exists, the stack costs roughly $0.30/hour (EKS control plane, NAT gateway, 2 nodes). It was destroyed straight after the evidence was captured.
 
+## Guest demo
+
+The optional guest demo lets visitors explore fictional gym records and try three successful actions per hour. See the [EC2 configuration and local test instructions](deploy/guest-demo.md).
+
 ## Kubernetes + Helm
 
 For production, point `INGRESS_HOST` at Traefik and create two Secrets in the `ironpulse` namespace before enabling deployment. Use a certificate for that hostname and a strong ASCII staff password. Keep credential files outside the repository and omit trailing newlines from password files.
