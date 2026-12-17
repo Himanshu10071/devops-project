@@ -13,8 +13,7 @@ if config.config_file_name:
     fileConfig(config.config_file_name)
 target_metadata = Base.metadata
 
-# Every backend replica runs "alembic upgrade head" on start. A Postgres advisory
-# lock makes the replicas queue up instead of racing to create the same tables.
+# Serialize the release Job, schema checks and any manual Alembic commands.
 MIGRATION_LOCK_ID = 727274
 
 

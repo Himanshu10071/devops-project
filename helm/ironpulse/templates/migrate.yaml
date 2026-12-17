@@ -1,0 +1,37 @@
+# A regular Job can wait for the chart's own Postgres Service on first install.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "ironpulse.fullname" . }}-db-{{ .Release.Revision }}
+  labels:
+    {{- include "ironpulse.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 480
+  template:
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Wait for PostgreSQL so migrations don't crash-loop on a cold start.
+        - name: wait-for-db
+          image: {{ .Values.postgres.image }}
+          command: ["sh", "-c", "until pg_isready -h {{ include "ironpulse.postgresHost" . }} -p 5432 -U {{ .Values.postgres.username }}; do echo waiting for db; sleep 2; done"]
+          securityContext:
+            {{- include "ironpulse.podSecurity" . | nindent 12 }}
+      containers:
+        - name: migrate
+          {{- include "ironpulse.backendImage" . | nindent 10 }}
+          command: ["alembic", "upgrade", "head"]
+          env:
+            {{- include "ironpulse.databaseEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "ironpulse.podSecurity" . | nindent 12 }}

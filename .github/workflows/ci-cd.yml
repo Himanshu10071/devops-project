@@ -158,7 +158,7 @@ jobs:
             --set frontend.image.tag=${{ github.sha }} \
             --set-string ingress.host="$INGRESS_HOST" \
             "${password_args[@]}" \
-            --wait --timeout 10m
+            --wait --wait-for-jobs --timeout 10m
 
       - name: Show rollout
         run: |

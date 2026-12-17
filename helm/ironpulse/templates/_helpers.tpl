@@ -33,3 +33,16 @@ allowPrivilegeEscalation: false
 capabilities:
   drop: ["ALL"]
 {{- end -}}
+
+{{- define "ironpulse.backendImage" -}}
+image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+{{- end -}}
+
+{{- define "ironpulse.databaseEnv" -}}
+- name: DATABASE_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "ironpulse.fullname" . }}-db
+      key: DATABASE_URL
+{{- end -}}

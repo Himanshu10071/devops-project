@@ -300,7 +300,7 @@ On first install supply the database password file below. For upgrades omit the 
 ```bash
 helm upgrade --install ironpulse ./helm/ironpulse -n ironpulse -f helm/ironpulse/values-prod.yaml \
   --set-string ingress.host="$INGRESS_HOST" --set-file postgres.password="$PG_PASSWORD_FILE" \
-  --set backend.image.tag="$SHA" --set frontend.image.tag="$SHA" --wait
+  --set backend.image.tag="$SHA" --set frontend.image.tag="$SHA" --wait --wait-for-jobs --timeout 10m
 kubectl get pods,svc,ingress,hpa -n ironpulse
 helm list -n ironpulse
 kubectl get svc -n traefik traefik     # load balancer hostname for DNS
@@ -309,11 +309,12 @@ kubectl get svc -n traefik traefik     # load balancer hostname for DNS
 | Resource | Details |
 |----------|---------|
 | Deployments | backend ×2, frontend ×2, rolling updates with zero unavailable pods |
+| Job | One Alembic upgrade per release revision, protected by a PostgreSQL advisory lock |
 | StatefulSet | PostgreSQL with its own PersistentVolumeClaim (encrypted gp3 EBS on AWS) |
 | Services | ClusterIP for backend (8000), frontend (80), postgres (5432) |
 | Ingress | `/api`, `/docs`, `/openapi.json` → backend; `/` → frontend (Traefik) |
 | HPA | backend 2–8 pods at 60% CPU (2–6 locally), frontend 2–4 at 70% |
-| Probes | liveness `/health`, readiness `/ready`; an init container waits for the DB |
+| Probes | liveness `/health`, readiness `/ready`; each backend waits for the schema to reach the Alembic heads |
 | Secret | DB credentials and `DATABASE_URL`; an empty password is rejected and an existing one is reused |
 | ServiceMonitor + dashboard | rendered only when the Prometheus Operator CRDs exist |
 
